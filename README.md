@@ -50,7 +50,14 @@ cd thanatos-kernel
 CLANG_DIR=/path/to/clang-r547379 ./build_thanatos.sh ksun      # or vanilla
 ```
 
-The AnyKernel3 script is in `thanatos/anykernel.sh`. Put `out/<variant>/arch/arm64/boot/Image` next to it inside an [AnyKernel3](https://github.com/osm0sis/AnyKernel3) checkout and zip it.
+Then check vendor module compatibility and pack the flashable zip:
+
+```bash
+thanatos/tools/crcgate.sh out/ksun <folders with the phone's .ko files>   # crc_mismatch must be 0
+thanatos/tools/pack_ak3.sh ksun v1.2                                       # zip lands in out/
+```
+
+Full guides for users and developers are in the [wiki](https://github.com/simplehima/thanatos-kernel/wiki).
 
 Before building, the GKI protected-exports list is deleted (`android/abi_gki_protected_exports_*`, already done in this tree). Otherwise vendor modules that are signed with another key lose access to protected symbols.
 
