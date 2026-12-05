@@ -1,5 +1,14 @@
 <p align="center"><img src="thanatos/banner.png" alt="Thanatos kernel for Galaxy A55 5G" width="100%"></p>
 
+<!-- Version badges: edit the numbers here on each update. -->
+<p align="center">
+  <a href="https://github.com/simplehima/thanatos-kernel/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/simplehima/thanatos-kernel?style=for-the-badge&label=Release&labelColor=0b0d12&color=9b6bff"></a>
+  <img alt="Linux 6.1.177" src="https://img.shields.io/badge/Linux-6.1.177-9b6bff?style=for-the-badge&labelColor=0b0d12">
+  <img alt="KernelSU Next 3.4.2" src="https://img.shields.io/badge/KernelSU_Next-3.4.2-9b6bff?style=for-the-badge&labelColor=0b0d12">
+  <img alt="SUSFS 2.3.0" src="https://img.shields.io/badge/SUSFS-2.3.0-9b6bff?style=for-the-badge&labelColor=0b0d12">
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/simplehima/thanatos-kernel/total?style=for-the-badge&label=Downloads&labelColor=0b0d12&color=9b6bff">
+</p>
+
 # Thanatos kernel
 
 Custom kernel for the **Samsung Galaxy A55 5G (SM-A556E / SM-A556B, `a55x`, Exynos 1480)**, made for the DeathUI port ROM and H-Death Recovery.
