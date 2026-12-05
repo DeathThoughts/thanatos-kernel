@@ -1,3 +1,5 @@
+<p align="center"><img src="thanatos/banner.png" alt="Thanatos kernel for Galaxy A55 5G" width="100%"></p>
+
 # Thanatos kernel
 
 Custom kernel for the **Samsung Galaxy A55 5G (SM-A556E / SM-A556B, `a55x`, Exynos 1480)**, made for the DeathUI port ROM and H-Death Recovery.
@@ -8,8 +10,9 @@ Made by **Hima** ([@Hima_Simple](https://t.me/Hima_Simple)). Support group: http
 
 - Linux **6.1.177**, from the [exynos1480/android_kernel_samsung_a55x](https://github.com/exynos1480/android_kernel_samsung_a55x) tree (`lineage-24.0`, commit `a12a5903e563`). The kernel that DeathUI ships comes from the same tree.
 - Built with AOSP clang 20 (`clang-r547379`), ThinLTO.
-- **KernelSU Next v3.4.2** built in. SUSFS v2.3.0 (root hiding) runs as a loadable module (`susfs_guard_lkm.ko`). The KernelSU Next manager loads it, and a build matched to this kernel is attached to each release.
-- TCP **BBR** by default (cubic and westwood available), with the fq qdisc. MGLRU and zstd zram are on, as in the base tree.
+- **KernelSU Next v3.4.2** built in. SUSFS v2.3.0 (root hiding) runs as a loadable module that the KernelSU Next manager ships and loads. Turn on loading at boot with `ksud susfs autoload enable`. A build matched to this kernel is also attached to each release.
+- TCP **BBR** by default (cubic and westwood available). MGLRU is on, as in the base tree.
+- Fixes an f2fs deadlock that is in the base tree: a bad merge in `f2fs_expand_inode_data()` released `cp_rwsem` twice for pinned files. Samsung RAM Plus (zram writeback to a pinned file on `/data`) hits that path, and the phone froze with a black screen a few minutes after boot.
 - Kernel release string `6.1.177-Thanatos`.
 - Vendor modules stay stock. The kernel keeps the GKI module interface (KMI), so all vendor modules load, including the TEEGRIS `tzdev` driver, Wi-Fi, camera and GPU. Every build is checked symbol by symbol against the CRCs that the phone's modules expect.
 
