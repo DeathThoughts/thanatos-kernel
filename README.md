@@ -1,150 +1,57 @@
-# How do I submit patches to Android Common Kernels
+# Thanatos kernel
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
-   - Do not send patches upstream that contain only symbol exports. To be considered for upstream Linux,
-additions of `EXPORT_SYMBOL_GPL()` require an in-tree modular driver that uses the symbol -- so include
-the new driver or changes to an existing driver in the same patchset as the export.
-   - When sending patches upstream, the commit message must contain a clear case for why the patch
-is needed and beneficial to the community. Enabling out-of-tree drivers or functionality is not
-not a persuasive case.
+Custom kernel for the **Samsung Galaxy A55 5G (SM-A556E / SM-A556B, `a55x`, Exynos 1480)**, made for the DeathUI port ROM and H-Death Recovery.
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+Made by **Hima** ([@Hima_Simple](https://t.me/Hima_Simple)). Support group: https://t.me/GalaxyA55Global
 
-# Common Kernel patch requirements
+## What it is
 
-- All patches must conform to the Linux kernel coding standards and pass `scripts/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+- Linux **6.1.177**, from the [exynos1480/android_kernel_samsung_a55x](https://github.com/exynos1480/android_kernel_samsung_a55x) tree (`lineage-24.0`, commit `a12a5903e563`). The kernel that DeathUI ships comes from the same tree.
+- Built with AOSP clang 20 (`clang-r547379`), ThinLTO.
+- **KernelSU Next v3.4.2** built in. SUSFS v2.3.0 (root hiding) runs as a loadable module (`susfs_guard_lkm.ko`). The KernelSU Next manager loads it, and a build matched to this kernel is attached to each release.
+- TCP **BBR** by default (cubic and westwood available), with the fq qdisc. MGLRU and zstd zram are on, as in the base tree.
+- Kernel release string `6.1.177-Thanatos`.
+- Vendor modules stay stock. The kernel keeps the GKI module interface (KMI), so all vendor modules load, including the TEEGRIS `tzdev` driver, Wi-Fi, camera and GPU. Every build is checked symbol by symbol against the CRCs that the phone's modules expect.
 
-Additional requirements are listed below based on patch type
+## Variants
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+| Zip | Root |
+|---|---|
+| `Thanatos-...-KSUN-...zip` | KernelSU Next built in. Use the KernelSU Next manager v3.4.2 or newer. |
+| `Thanatos-...-Vanilla-...zip` | No root |
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry picked from commit ...)` line
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+Root hiding beyond SUSFS is done in userspace and works the same on this kernel: Zygisk Next or ReZygisk, Shamiko, TrickyStore, Play Integrity Fix, HideMyApplist.
 
-        This is the detailed description of the important patch
+## Install
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+1. Back up your current `boot` partition. H-Death Recovery: Backup, then tick Boot.
+2. Flash the Thanatos zip in H-Death Recovery or TWRP (Install zip). AnyKernel3 replaces only the kernel inside `boot`. `init_boot`, `vendor_boot`, `dtbo` and the vendor modules are not touched.
+3. Reboot.
 
-        This is the detailed description of the important patch
+On this phone the recovery boots the kernel from `boot` as well, so a broken kernel also stops the recovery from starting. To go back, flash your boot backup. If nothing boots, use Odin in download mode (Volume Up + Volume Down while plugging in USB) and flash a tar that holds your stock `boot.img` in the AP slot.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+## Build
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
+```bash
+git clone --recurse-submodules https://github.com/simplehima/thanatos-kernel.git
+cd thanatos-kernel
+CLANG_DIR=/path/to/clang-r547379 ./build_thanatos.sh ksun      # or vanilla
 ```
 
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry picked from commit ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
+The AnyKernel3 script is in `thanatos/anykernel.sh`. Put `out/<variant>/arch/arm64/boot/Image` next to it inside an [AnyKernel3](https://github.com/osm0sis/AnyKernel3) checkout and zip it.
 
-        This is the detailed description of the important patch
+Before building, the GKI protected-exports list is deleted (`android/abi_gki_protected_exports_*`, already done in this tree). Otherwise vendor modules that are signed with another key lose access to protected symbols.
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
+## Disclaimer
 
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [joe: Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+Flashing kernels can brick your phone, trip Knox and void the warranty. You flash at your own risk. The authors are not responsible for any damage or data loss.
 
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
+## Credits
 
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`. This
-must be a stable maintainer branch (not rebased, so don't use `linux-next` for example).
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
+- Linux kernel and Samsung's open source release (GPL-2.0)
+- LineageOS and the exynos1480 team for the a55x tree
+- KernelSU Next, SUSFS (simonpunk), AnyKernel3 (osm0sis)
 
-        This is the detailed description of the important patch
+## License
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - add a `Bug:` tag with the Android bug (required for patches not accepted into
-a maintainer tree)
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
+GPL-2.0, as the Linux kernel. See `COPYING`.
