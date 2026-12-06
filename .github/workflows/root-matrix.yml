@@ -1,0 +1,119 @@
+name: Thanatos root matrix (experimental)
+
+on:
+  push:
+    branches: [main, experimental/root-matrix]
+  workflow_dispatch:
+    inputs:
+      root:
+        description: Root variant (all builds every implementation)
+        type: choice
+        default: all
+        options: [all, ksun, kernelsu, sukisu, bakasu, vanilla]
+      selinux:
+        description: SELinux mode
+        type: choice
+        default: all
+        options: [all, enforcing, permissive]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: thanatos-root-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          ROOT: ${{ inputs.root || 'all' }}
+          MODE: ${{ inputs.selinux || 'all' }}
+        run: |
+          python3 - <<'PY'
+          import itertools, json, os
+          roots = ["ksun", "kernelsu", "sukisu", "bakasu", "vanilla"]
+          modes = ["enforcing", "permissive"]
+          root, mode = os.environ["ROOT"], os.environ["MODE"]
+          assert root in roots + ["all"] and mode in modes + ["all"]
+          rows = [{"root": r, "selinux": m} for r, m in itertools.product(roots, modes)
+                  if root in ("all", r) and mode in ("all", m)]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              print("matrix=" + json.dumps({"include": rows}, separators=(",", ":")), file=f)
+          PY
+
+  build:
+    needs: select
+    name: ${{ matrix.root }} / ${{ matrix.selinux }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    env:
+      CLANG_REV: clang-r614150
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 750M
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev libelf-dev \
+            device-tree-compiler kmod lz4 cpio python3 rsync git curl ca-certificates \
+            dwarves ccache zip unzip
+      - name: Restore AOSP clang
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/thanatos-clang/${{ env.CLANG_REV }}
+          key: thanatos-aosp-${{ runner.os }}-${{ env.CLANG_REV }}
+      - name: Install pinned AOSP clang
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$HOME/thanatos-clang/$CLANG_REV"
+          if [[ ! -x "$dest/bin/clang" ]]; then
+            mkdir -p "$dest"
+            curl --fail --location --retry 3 --output "$RUNNER_TEMP/clang.tar.gz" \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/mirror-goog-main-llvm-toolchain-source/$CLANG_REV.tar.gz"
+            tar -xzf "$RUNNER_TEMP/clang.tar.gz" -C "$dest"
+            rm "$RUNNER_TEMP/clang.tar.gz"
+          fi
+          "$dest/bin/clang" --version
+          echo "$dest/bin" >> "$GITHUB_PATH"
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: thanatos-ccache-${{ env.CLANG_REV }}-${{ matrix.root }}-${{ matrix.selinux }}-${{ github.sha }}
+          restore-keys: |
+            thanatos-ccache-${{ env.CLANG_REV }}-${{ matrix.root }}-${{ matrix.selinux }}-
+      - name: Build and package
+        run: |
+          ccache --zero-stats
+          bash thanatos/tools/build_matrix.sh "${{ matrix.root }}" "${{ matrix.selinux }}"
+      - name: Upload experimental artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Thanatos-A55-${{ matrix.root }}-${{ matrix.selinux }}-${{ github.run_id }}-EXPERIMENTAL
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
